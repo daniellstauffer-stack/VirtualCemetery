@@ -185,6 +185,7 @@ locals {
     "django-secret-key",
     "database-url",
     "worker-shared-secret",
+    "cloudflare-email-api-token",
     "postmark-server-token",
     "postmark-webhook-secret",
     "stripe-secret-key",
@@ -214,7 +215,7 @@ resource "google_secret_manager_secret_iam_member" "web_secrets" {
 }
 
 resource "google_secret_manager_secret_iam_member" "worker_secrets" {
-  for_each  = toset(["django-secret-key", "database-url", "worker-shared-secret", "postmark-server-token"])
+  for_each  = toset(["django-secret-key", "database-url", "worker-shared-secret", "cloudflare-email-api-token", "postmark-server-token"])
   secret_id = google_secret_manager_secret.secrets[each.value].id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.worker.email}"

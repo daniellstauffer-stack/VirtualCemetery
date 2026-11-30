@@ -1,9 +1,9 @@
-"""Transactional email adapter (Postmark in staging/prod; SMTP/Mailpit or console locally).
+"""Transactional email adapter (Cloudflare Email Service / Postmark / SMTP / Console).
 
 Includes:
 - Staging recipient allowlist guardrail so staging rehearsals never mail real families.
 - AmbiguousDeliveryTimeout signaling so worker marks NEEDS_RECONCILIATION before retry.
-- Idempotency metadata header passed to Postmark.
+- Idempotency header/metadata passed to email providers.
 """
 from __future__ import annotations
 
@@ -47,6 +47,53 @@ def send_transactional_email(
         raise ValueError("Staging email guardrail blocked delivery to an unlisted recipient.")
 
     provider = settings.EMAIL_PROVIDER.lower()
+
+    if provider == "cloudflare":
+        account_id = settings.CLOUDFLARE_ACCOUNT_ID.strip()
+        token = settings.CLOUDFLARE_EMAIL_API_TOKEN.strip()
+        if not account_id or "placeholder" in account_id:
+            raise RuntimeError(
+                "CLOUDFLARE_ACCOUNT_ID is not configured. Set your Cloudflare Account ID in Cloud Run env vars."
+            )
+        if not token or "placeholder" in token:
+            raise RuntimeError(
+                "CLOUDFLARE_EMAIL_API_TOKEN is still a placeholder. Store your real token in Secret Manager."
+            )
+
+        url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/email/sending/send"
+        payload = {
+            "from": settings.EMAIL_FROM_ADDRESS,
+            "to": to_email,
+            "subject": subject,
+            "text": body,
+            "headers": {"X-VC-Idempotency-Key": idempotency_key},
+        }
+        try:
+            resp = requests.post(
+                url,
+                json=payload,
+                headers={
+                    "Authorization": f"Bearer {token}",
+                    "Content-Type": "application/json",
+                },
+                timeout=12,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            if not data.get("success", False):
+                errs = data.get("errors") or []
+                raise RuntimeError(f"Cloudflare Email Service error: {errs}")
+            result = data.get("result") or {}
+            if result.get("permanent_bounces"):
+                raise RuntimeError("Recipient permanently bounced by Cloudflare Email Service.")
+            if result.get("suppressed_recipients"):
+                raise RuntimeError("Recipient is on Cloudflare Email Service suppression list.")
+            return str(result.get("message_id") or idempotency_key)
+        except requests.Timeout as exc:
+            raise AmbiguousDeliveryTimeout(
+                "Cloudflare Email Service request timed out; verify status before retrying."
+            ) from exc
+
     if provider == "postmark":
         token = settings.POSTMARK_SERVER_TOKEN
         if not token or "placeholder" in token:

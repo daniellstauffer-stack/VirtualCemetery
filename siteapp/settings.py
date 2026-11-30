@@ -184,10 +184,14 @@ WORKER_OIDC_SERVICE_ACCOUNT = os.environ.get(
 )
 WORKER_SHARED_SECRET = os.environ.get("WORKER_SHARED_SECRET", "replace-with-local-worker-shared-secret")
 
-# --- Email Provider (Postmark / SMTP / Console) ------------------------------
+# --- Email Provider (Cloudflare Email Service / Postmark / SMTP / Console) ---
 EMAIL_PROVIDER = os.environ.get("EMAIL_PROVIDER", "console")
 EMAIL_FROM_ADDRESS = os.environ.get("EMAIL_FROM_ADDRESS", "no-reply@virtualcemetery.org")
 EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME", "Virtual Cemetery")
+CLOUDFLARE_ACCOUNT_ID = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "your-cloudflare-account-id-placeholder")
+CLOUDFLARE_EMAIL_API_TOKEN = os.environ.get(
+    "CLOUDFLARE_EMAIL_API_TOKEN", "your-cloudflare-email-api-token-placeholder"
+)
 POSTMARK_SERVER_TOKEN = os.environ.get("POSTMARK_SERVER_TOKEN", "your-postmark-server-token-placeholder")
 POSTMARK_MESSAGE_STREAM = os.environ.get("POSTMARK_MESSAGE_STREAM", "outbound")
 POSTMARK_WEBHOOK_SECRET = os.environ.get("POSTMARK_WEBHOOK_SECRET", "your-postmark-webhook-secret-placeholder")

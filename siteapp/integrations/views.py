@@ -332,10 +332,20 @@ def integrations_status_view(request):
             "notes": "Runs worker handlers inline locally; dispatches authenticated OIDC tasks on Cloud Run.",
         },
         {
-            "name": "Postmark Transactional Email",
-            "configured": settings.EMAIL_PROVIDER == "postmark" and not _is_placeholder(settings.POSTMARK_SERVER_TOKEN),
-            "env_keys": "EMAIL_PROVIDER, POSTMARK_SERVER_TOKEN, POSTMARK_MESSAGE_STREAM, EMAIL_FROM_ADDRESS",
-            "notes": f"Currently using '{settings.EMAIL_PROVIDER}' backend (console or Mailpit SMTP locally).",
+            "name": "Transactional Email (Cloudflare Email Service / Postmark)",
+            "configured": (
+                (
+                    settings.EMAIL_PROVIDER == "cloudflare"
+                    and not _is_placeholder(settings.CLOUDFLARE_ACCOUNT_ID)
+                    and not _is_placeholder(settings.CLOUDFLARE_EMAIL_API_TOKEN)
+                )
+                or (
+                    settings.EMAIL_PROVIDER == "postmark"
+                    and not _is_placeholder(settings.POSTMARK_SERVER_TOKEN)
+                )
+            ),
+            "env_keys": "EMAIL_PROVIDER, CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_EMAIL_API_TOKEN, POSTMARK_SERVER_TOKEN, EMAIL_FROM_ADDRESS",
+            "notes": f"Currently using '{settings.EMAIL_PROVIDER}' backend.",
         },
         {
             "name": "Facebook / Meta (Login & Future Graph API)",
