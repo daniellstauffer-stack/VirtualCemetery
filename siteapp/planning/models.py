@@ -82,6 +82,11 @@ class LifePlan(models.Model):
         blank=True,
         help_text="Where paper wills, deeds, or insurance policies are kept. Do NOT store passwords or full account numbers here.",
     )
+    funeral_wizard_data = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Structured choices from the interactive Funeral & Service Wishes wizard.",
+    )
 
     # Audience ceiling chosen by owner — a steward cannot widen beyond this
     memorial_audience_ceiling = models.CharField(
@@ -230,6 +235,11 @@ class WishesWorksheet(models.Model):
         help_text="Questions to bring to your estate-planning attorney.",
     )
     completed_steps = models.JSONField(default=list, blank=True)
+    estate_plan_data = models.JSONField(
+        default=dict,
+        blank=True,
+        help_text="Structured asset tally, recipients (family/friends/causes), and distribution shares from the interactive estate planner.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

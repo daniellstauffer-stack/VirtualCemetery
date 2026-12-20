@@ -7,6 +7,9 @@
     body { font-family: Georgia, serif; max-width: 780px; margin: 2rem auto; line-height: 1.65; color: #222; padding: 0 1rem; }
     h2 { border-bottom: 1px solid #ccc; padding-bottom: 0.25rem; margin-top: 1.75rem; }
     .item { border: 1px solid #ddd; padding: 1rem; margin-bottom: 1rem; }
+    table { width: 100%; border-collapse: collapse; margin: 0.75rem 0; font-family: sans-serif; font-size: 0.92rem; }
+    th, td { border: 1px solid #ddd; padding: 0.45rem 0.65rem; text-align: left; }
+    th { background: #f3f1ec; }
   </style>
 </head>
 <body>
@@ -20,12 +23,47 @@
   <p><strong>Audience Ceiling:</strong> {{ plan.get_memorial_audience_ceiling_display }}</p>
   <p><strong>Life Story Draft:</strong><br>{{ plan.biography_draft|linebreaksbr }}</p>
 
-  <h2>Private End-of-Life Wishes</h2>
+  <h2>Private Funeral &amp; End-of-Life Wishes</h2>
   <p><strong>Burial/Cremation Preference:</strong> {{ plan.get_disposition_preference_display }}</p>
   <p>{{ plan.disposition_notes|linebreaksbr }}</p>
   <p><strong>Service Wishes:</strong><br>{{ plan.service_wishes|linebreaksbr }}</p>
   <p><strong>Emergency Contacts:</strong><br>{{ plan.emergency_contacts|linebreaksbr }}</p>
   <p><strong>Important Document Locations:</strong><br>{{ plan.important_document_locations|linebreaksbr }}</p>
+
+  {% if estate_summary and estate_summary.asset_count %}
+    <h2>Private Estate Preparation Summary (Not a Legal Will)</h2>
+    <p><strong>Estimated Net Estate:</strong> ${{ estate_summary.net_estate|floatformat:"0g" }} ({{ estate_summary.asset_count }} asset categories, {{ estate_summary.total_allocated_pct }}% allocated)</p>
+    {% if estate_data.assets %}
+      <table>
+        <thead><tr><th>Asset</th><th>Est. Value</th><th>Est. Debt</th><th>Ownership / Notes</th></tr></thead>
+        <tbody>
+          {% for a in estate_data.assets %}
+            <tr><td>{{ a.label }}</td><td>${{ a.estimated_value|floatformat:"0g" }}</td><td>${{ a.estimated_debt|floatformat:"0g" }}</td><td>{{ a.ownership_note|default:"—" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+    {% if estate_data.specific_gifts %}
+      <table>
+        <thead><tr><th>Specific Keepsake / Cash Gift</th><th>Recipient</th><th>Cash Amount</th></tr></thead>
+        <tbody>
+          {% for g in estate_data.specific_gifts %}
+            <tr><td>{{ g.item }}</td><td>{{ g.recipient_name }}</td><td>{% if g.cash_value %}${{ g.cash_value|floatformat:"0g" }}{% else %}—{% endif %}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+    {% if estate_summary.recipient_rows %}
+      <table>
+        <thead><tr><th>Recipient / Cause</th><th>Group</th><th>Share (%)</th><th>Est. Share ($)</th></tr></thead>
+        <tbody>
+          {% for r in estate_summary.recipient_rows %}
+            <tr><td>{{ r.name }}</td><td>{{ r.type_label }}</td><td>{{ r.share_percent }}%</td><td>${{ r.estimated_amount|floatformat:"0g" }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    {% endif %}
+  {% endif %}
 
   <h2>Saved Memories ({{ memories|length }})</h2>
   {% for m in memories %}

@@ -16,7 +16,7 @@
 
 <h1>My Plan</h1>
 <p class="lead">
-  Everything on this page is private while you are alive. Choose which memories may appear on your memorial later, name someone you trust to care for it, and keep funeral wishes separate.
+  Everything on this page is private while you are alive. Walk through our guided wizards at your own pace for your funeral wishes and estate preparation, choose which memories may appear on your memorial later, and name someone you trust to care for it.
 </p>
 
 {% if steward_for %}
@@ -37,15 +37,78 @@
 </div>
 {% endif %}
 
+<!-- Guided Planning Wizards Hub -->
+<section class="grid-2" aria-label="Guided planning wizards" style="margin-bottom:1.5rem;">
+  <article class="card card-private" style="margin-bottom:0;display:flex;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+      <span class="tag tag-private">Interactive Wizard · 5 Steps</span>
+      {% if plan.funeral_wizard_data.completed %}
+        <span class="tag tag-memorial">Saved</span>
+      {% else %}
+        <span class="tag tag-neutral">Not started</span>
+      {% endif %}
+    </div>
+    <h2 style="margin-bottom:0.35rem;">Funeral &amp; Service Wishes</h2>
+    <p class="muted" style="flex:1;">
+      Step through burial, green burial, or cremation, open or closed casket viewing, gathering size, venue, music, readings, and flowers—one clear question at a time.
+    </p>
+    {% if funeral_summary.chips %}
+      <div class="chip-row" style="margin-bottom:1rem;">
+        {% for chip in funeral_summary.chips %}
+          <span class="tag tag-neutral">{{ chip }}</span>
+        {% endfor %}
+      </div>
+    {% endif %}
+    <div class="button-row">
+      <a href="{% url 'planning:funeral_wizard' %}" id="btn-launch-funeral-wizard" class="btn btn-primary">
+        {% if plan.funeral_wizard_data.completed %}Update Funeral Wishes Wizard{% else %}Start Funeral Wishes Wizard{% endif %}
+      </a>
+    </div>
+  </article>
+
+  <article class="card card-private" style="margin-bottom:0;display:flex;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:0.5rem;margin-bottom:0.5rem;">
+      <span class="tag tag-private">Interactive Planner · 5 Steps</span>
+      {% if estate_summary.asset_count or estate_summary.recipient_count %}
+        <span class="tag {% if estate_summary.is_balanced %}tag-private{% else %}tag-warn{% endif %}">
+          {{ estate_summary.total_allocated_pct|floatformat:0 }}% allocated
+        </span>
+      {% else %}
+        <span class="tag tag-neutral">Preparation worksheet</span>
+      {% endif %}
+    </div>
+    <h2 style="margin-bottom:0.35rem;">Estate &amp; Asset Distribution</h2>
+    <p class="muted" style="flex:1;">
+      Tally estimated asset categories, assign specific keepsakes, and visually split your estate among family, friends, and favorite causes to prepare for estate counsel. <em>Not a legal will.</em>
+    </p>
+    {% if estate_summary.asset_count or estate_summary.recipient_count %}
+      <div class="chip-row" style="margin-bottom:1rem;">
+        <span class="tag tag-neutral">{{ estate_summary.asset_count }} asset{{ estate_summary.asset_count|pluralize }}</span>
+        <span class="tag tag-memorial">${{ estate_summary.net_estate|floatformat:"0g" }} est. net</span>
+        <span class="tag tag-neutral">{{ estate_summary.recipient_count }} recipient{{ estate_summary.recipient_count|pluralize }}</span>
+      </div>
+    {% endif %}
+    <div class="button-row">
+      <a href="{% url 'planning:wishes_wizard' %}" id="btn-wishes-wizard" class="btn btn-primary">
+        {% if estate_summary.asset_count or estate_summary.recipient_count %}Open Estate &amp; Asset Planner{% else %}Start Estate &amp; Asset Planner{% endif %}
+      </a>
+      <a href="{% url 'planning:download_worksheet' %}" class="btn btn-secondary btn-sm">Download Worksheet</a>
+    </div>
+  </article>
+</section>
+
 <div class="split-layout">
   <div>
     <section class="card card-private" aria-labelledby="wishes-heading">
       <div class="card-header">
         <div>
-          <span class="tag tag-private">Private Wishes</span>
+          <span class="tag tag-private">Private Wishes Summary</span>
           <h2 id="wishes-heading" style="margin-top:0.45rem;margin-bottom:0;">Preferences &amp; important details</h2>
         </div>
-        <a href="{% url 'planning:edit_plan' %}" id="btn-edit-plan" class="btn btn-primary btn-sm">Edit My Plan</a>
+        <div class="button-row">
+          <a href="{% url 'planning:funeral_wizard' %}" class="btn btn-secondary btn-sm">Funeral Wizard</a>
+          <a href="{% url 'planning:edit_plan' %}" id="btn-edit-plan" class="btn btn-secondary btn-sm">Quick Edit All Fields</a>
+        </div>
       </div>
 
       <dl style="margin:0;">
@@ -55,11 +118,11 @@
         <dt style="font-weight:700;">Burial or cremation preference</dt>
         <dd style="margin:0 0 0.9rem 0;">
           {{ plan.get_disposition_preference_display }}
-          {% if plan.disposition_notes %}<div class="muted">{{ plan.disposition_notes }}</div>{% endif %}
+          {% if plan.disposition_notes %}<div class="muted">{{ plan.disposition_notes|linebreaksbr }}</div>{% endif %}
         </dd>
 
         <dt style="font-weight:700;">Service &amp; gathering wishes</dt>
-        <dd style="margin:0 0 0.9rem 0;">{{ plan.service_wishes|default:"Not recorded yet."|linebreaksbr }}</dd>
+        <dd style="margin:0 0 0.9rem 0;">{{ plan.service_wishes|default:"Not recorded yet — use the Funeral Wishes Wizard above to explore options."|linebreaksbr }}</dd>
 
         <dt style="font-weight:700;">Emergency contacts to notify first</dt>
         <dd style="margin:0 0 0.9rem 0;">{{ plan.emergency_contacts|default:"Not recorded yet."|linebreaksbr }}</dd>
@@ -160,15 +223,6 @@
       <p class="muted">Share specific funeral wishes or your guest list with a named person while alive or after verified death.</p>
       <p><strong>{{ active_grants|length }}</strong> active grant(s).</p>
       <a href="{% url 'accounts:grants' %}" class="btn btn-secondary btn-sm">Manage grants</a>
-    </div>
-
-    <div class="card">
-      <h2>“Draft my wishes” worksheet</h2>
-      <p class="muted">Organize notes on dependants, guardians, asset categories, and questions to take to an estate-planning attorney. <em>Not a legal will.</em></p>
-      {% if worksheet %}
-        <p class="muted">Last saved {{ worksheet.updated_at|date:"M j, Y" }}.</p>
-      {% endif %}
-      <a href="{% url 'planning:wishes_wizard' %}" id="btn-wishes-wizard" class="btn btn-secondary btn-sm">Open planning worksheet</a>
     </div>
 
     <div class="card">

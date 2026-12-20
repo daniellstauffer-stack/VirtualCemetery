@@ -6,6 +6,7 @@ app_name = "planning"
 urlpatterns = [
     path("", views.dashboard_view, name="dashboard"),
     path("edit/", views.edit_plan_view, name="edit_plan"),
+    path("funeral-wizard/", views.funeral_wizard_view, name="funeral_wizard"),
     path("memories/add/", views.add_memory_view, name="add_memory"),
     path("memories/<uuid:memory_id>/edit/", views.edit_memory_view, name="edit_memory"),
     path("memories/<uuid:memory_id>/delete/", views.delete_memory_view, name="delete_memory"),

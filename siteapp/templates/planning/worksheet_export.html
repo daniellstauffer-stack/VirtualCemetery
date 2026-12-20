@@ -2,22 +2,84 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Private Planning Worksheet — {{ owner.full_display_name }}</title>
+  <title>Private Estate &amp; Wishes Worksheet — {{ owner.full_display_name }}</title>
   <style>
-    body { font-family: Georgia, serif; max-width: 740px; margin: 2rem auto; line-height: 1.6; color: #222; padding: 0 1rem; }
+    body { font-family: Georgia, serif; max-width: 780px; margin: 2rem auto; line-height: 1.6; color: #222; padding: 0 1rem; }
     .notice { border: 2px solid #8c4a27; background: #fdf6ef; padding: 1rem; margin: 1.25rem 0; font-family: sans-serif; font-size: 0.95rem; }
     h2 { border-bottom: 1px solid #ccc; padding-bottom: 0.25rem; margin-top: 1.75rem; }
+    table { width: 100%; border-collapse: collapse; margin: 0.75rem 0 1.25rem; font-family: sans-serif; font-size: 0.92rem; }
+    th, td { border: 1px solid #ddd; padding: 0.5rem 0.65rem; text-align: left; }
+    th { background: #f3f1ec; }
+    .summary-bar { display: flex; gap: 1.5rem; flex-wrap: wrap; background: #f6f4ef; border: 1px solid #ddd; padding: 0.85rem 1rem; font-family: sans-serif; }
   </style>
 </head>
 <body>
-  <h1>Estate-Planning Preparation Worksheet</h1>
+  <h1>Estate-Planning &amp; Asset Distribution Worksheet</h1>
   <p><strong>Prepared by:</strong> {{ owner.full_display_name }}<br>
      <strong>Jurisdiction:</strong> {{ worksheet.jurisdiction }}<br>
      <strong>Dated:</strong> {{ generated_at|date:"F j, Y · g:i A T" }}</p>
 
   <div class="notice">
-    <strong>NOT A LEGAL WILL:</strong> This private dated worksheet is designed to help you organize wishes and questions for a qualified estate-planning attorney in {{ worksheet.jurisdiction }}. It conveys no promise that a legal will has been made.
+    <strong>NOT A LEGAL WILL:</strong> This private dated worksheet is designed to help you organize wishes, estimated asset categories, and distribution ideas for an appointment with a qualified estate-planning attorney in {{ worksheet.jurisdiction }}. It conveys no promise that a legal will has been made.
   </div>
+
+  {% if estate_summary and estate_summary.asset_count %}
+    <h2>Estimated Asset Tally (No account numbers or passwords)</h2>
+    <div class="summary-bar">
+      <div><strong>Est. Total Assets:</strong> ${{ estate_summary.total_assets|floatformat:"0g" }}</div>
+      <div><strong>Est. Liabilities:</strong> ${{ estate_summary.total_debt|floatformat:"0g" }}</div>
+      <div><strong>Est. Net Estate:</strong> ${{ estate_summary.net_estate|floatformat:"0g" }}</div>
+    </div>
+    <table>
+      <thead><tr><th>Description</th><th>Category</th><th>Est. Value</th><th>Est. Debt</th><th>Ownership / Notes</th></tr></thead>
+      <tbody>
+        {% for a in estate_data.assets %}
+          <tr>
+            <td>{{ a.label }}</td>
+            <td>{{ a.category }}</td>
+            <td>${{ a.estimated_value|floatformat:"0g" }}</td>
+            <td>${{ a.estimated_debt|floatformat:"0g" }}</td>
+            <td>{{ a.ownership_note|default:"—" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  {% if estate_data.specific_gifts %}
+    <h2>Specific Keepsakes &amp; Fixed Gifts</h2>
+    <table>
+      <thead><tr><th>Item / Gift</th><th>Intended Recipient</th><th>Fixed Cash Value</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for g in estate_data.specific_gifts %}
+          <tr>
+            <td>{{ g.item }}</td>
+            <td>{{ g.recipient_name }}</td>
+            <td>{% if g.cash_value %}${{ g.cash_value|floatformat:"0g" }}{% else %}—{% endif %}</td>
+            <td>{{ g.note|default:"—" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  {% if estate_summary and estate_summary.recipient_rows %}
+    <h2>Remainder Distribution Split ({{ estate_summary.total_allocated_pct }}% allocated of ${{ estate_summary.residuary_pool|floatformat:"0g" }} est. pool)</h2>
+    <table>
+      <thead><tr><th>Recipient / Cause</th><th>Group</th><th>Relationship</th><th>Share (%)</th><th>Est. Share ($)</th></tr></thead>
+      <tbody>
+        {% for r in estate_summary.recipient_rows %}
+          <tr>
+            <td>{{ r.name }}</td>
+            <td>{{ r.type_label }}</td>
+            <td>{{ r.relationship|default:"—" }}</td>
+            <td>{{ r.share_percent }}%</td>
+            <td>${{ r.estimated_amount|floatformat:"0g" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
 
   <h2>Dependants</h2>
   <p>{{ worksheet.dependants_summary|default:"(Not specified)"|linebreaksbr }}</p>
@@ -25,16 +87,21 @@
   <h2>Proposed Guardians</h2>
   <p>{{ worksheet.proposed_guardians|default:"(Not specified)"|linebreaksbr }}</p>
 
-  <h2>Categories of Assets (No account numbers or passwords)</h2>
+  <h2>Additional Asset Notes</h2>
   <p>{{ worksheet.asset_categories|default:"(Not specified)"|linebreaksbr }}</p>
 
-  <h2>Intended Gifts &amp; Keepsakes</h2>
+  <h2>Additional Gift Notes</h2>
   <p>{{ worksheet.intended_gifts|default:"(Not specified)"|linebreaksbr }}</p>
 
   <h2>Executor / Personal Representative Preferences</h2>
   <p>{{ worksheet.executor_preferences|default:"(Not specified)"|linebreaksbr }}</p>
 
   <h2>Questions for Estate Counsel</h2>
+  {% if estate_data.checked_questions %}
+    <ul>
+      {% for q in estate_data.checked_questions %}<li>{{ q }}</li>{% endfor %}
+    </ul>
+  {% endif %}
   <p>{{ worksheet.questions_for_counsel|default:"(Not specified)"|linebreaksbr }}</p>
 </body>
 </html>

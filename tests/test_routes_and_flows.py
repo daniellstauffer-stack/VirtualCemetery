@@ -38,6 +38,7 @@ def test_seed_demo_data_and_all_pages_render_cleanly(client):
     client.force_login(arthur)
     for url in [
         reverse("planning:dashboard"),
+        reverse("planning:funeral_wizard"),
         reverse("planning:edit_plan"),
         reverse("planning:add_memory"),
         reverse("planning:wishes_wizard"),

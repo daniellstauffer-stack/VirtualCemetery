@@ -1,0 +1,275 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Funeral &amp; Service Wishes Wizard{% endblock %}
+
+{% block content %}
+<div class="space-banner space-banner--private">
+  <div><strong>Private Guided Wizard</strong> — Everything here stays strictly private in My Plan unless you explicitly grant access to a named person.</div>
+  <a href="{% url 'planning:dashboard' %}" class="btn btn-secondary btn-sm">Back to My Plan</a>
+</div>
+
+<h1>Funeral &amp; service wishes wizard</h1>
+<p class="lead">
+  Take this one calm step at a time. Skip anything you aren’t sure about—you can return and update your choices whenever you like.
+</p>
+
+<div id="funeral-wizard-root">
+  {{ wizard_data|json_script:"funeral-initial-data" }}
+
+  <nav class="wizard-stepper" aria-label="Funeral wizard steps">
+    <button type="button" class="wizard-step-btn" aria-current="step"><span class="wizard-step-num">1</span> Care &amp; Disposition</button>
+    <button type="button" class="wizard-step-btn"><span class="wizard-step-num">2</span> Gathering &amp; Size</button>
+    <button type="button" class="wizard-step-btn"><span class="wizard-step-num">3</span> Venue &amp; Meal</button>
+    <button type="button" class="wizard-step-btn"><span class="wizard-step-num">4</span> Music &amp; Touches</button>
+    <button type="button" class="wizard-step-btn"><span class="wizard-step-num">5</span> Review &amp; Save</button>
+  </nav>
+
+  <form id="funeral-wizard-form" method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" id="id-funeral-payload" name="wizard_payload" value="">
+
+    <!-- STEP 1: Disposition & Casket / Cremation Options -->
+    <section class="card wizard-panel" aria-labelledby="fw-step-1-heading">
+      <span class="eyebrow">Step 1 of 5</span>
+      <h2 id="fw-step-1-heading">How would you like your body cared for?</h2>
+      <p class="muted">Select the option that feels closest to your wishes. Additional gentle options will appear based on what you choose.</p>
+
+      <div class="choice-grid" role="radiogroup" aria-label="Final disposition preference">
+        {% for opt in disposition_options %}
+          <label class="choice-card" for="fw-disp-{{ opt.value }}">
+            <input type="radio" id="fw-disp-{{ opt.value }}" name="disposition" value="{{ opt.value }}" {% if wizard_data.disposition == opt.value %}checked{% endif %}>
+            <span class="choice-card-title"><span>{{ opt.title }}</span><span class="choice-card-check" aria-hidden="true">&#10003;</span></span>
+            <p class="choice-card-desc">{{ opt.summary }}</p>
+          </label>
+        {% endfor %}
+      </div>
+
+      <!-- Conditional Burial / Green Burial options -->
+      <div id="subpanel-burial" class="conditional-subpanel" hidden>
+        <h3 style="margin-top:0;">Casket &amp; viewing preferences</h3>
+        <p class="muted">Would you prefer an open casket, closed casket, private family goodbye, or a simple natural burial?</p>
+        <div class="choice-grid" role="radiogroup" aria-label="Casket and viewing preference">
+          {% for val, title, desc in casket_viewing_options %}
+            <label class="choice-card" for="fw-casket-{{ val }}">
+              <input type="radio" id="fw-casket-{{ val }}" name="casket_viewing" value="{{ val }}" {% if wizard_data.casket_viewing == val %}checked{% endif %}>
+              <span class="choice-card-title"><span>{{ title }}</span><span class="choice-card-check" aria-hidden="true">&#10003;</span></span>
+              <p class="choice-card-desc">{{ desc }}</p>
+            </label>
+          {% endfor %}
+        </div>
+        <div class="form-field" style="margin-bottom:0;">
+          <label for="fw-cemetery-status">Cemetery or burial plot status (optional)</label>
+          <input type="text" id="fw-cemetery-status" name="cemetery_status" data-fw-field="cemetery_status" placeholder="e.g., Already own a plot at Riverview, or prefer a green burial meadow">
+        </div>
+      </div>
+
+      <!-- Conditional Cremation options -->
+      <div id="subpanel-cremation" class="conditional-subpanel" hidden>
+        <h3 style="margin-top:0;">Ashes &amp; urn preferences</h3>
+        <div class="choice-grid" role="radiogroup" aria-label="Ashes preference">
+          {% for val, title, desc in ashes_options %}
+            <label class="choice-card" for="fw-ashes-{{ val }}">
+              <input type="radio" id="fw-ashes-{{ val }}" name="ashes_preference" value="{{ val }}" {% if wizard_data.ashes_preference == val %}checked{% endif %}>
+              <span class="choice-card-title"><span>{{ title }}</span><span class="choice-card-check" aria-hidden="true">&#10003;</span></span>
+              <p class="choice-card-desc">{{ desc }}</p>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <!-- Conditional Donation note -->
+      <div id="subpanel-donation" class="conditional-subpanel" hidden>
+        <p style="margin:0;"><strong>Tip for medical donation:</strong> Use the notes box below to record the university or donor registry name so your family knows whom to call right away.</p>
+      </div>
+
+      <div class="form-field">
+        <label for="fw-resting-notes">Specific resting place, scattering spot, or care notes (optional)</label>
+        <textarea id="fw-resting-notes" name="resting_location_notes" data-fw-field="resting_location_notes" rows="3" placeholder="e.g., Under the oak trees near the river, no embalming, or specific donor program..."></textarea>
+      </div>
+
+      <div class="wizard-nav">
+        <a href="{% url 'planning:dashboard' %}" class="btn btn-secondary">Save later</a>
+        <button type="button" class="btn btn-primary" data-wizard-next>Next: Gathering &amp; Size &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: Gathering Style, Size & Tone -->
+    <section class="card wizard-panel" hidden aria-labelledby="fw-step-2-heading">
+      <span class="eyebrow">Step 2 of 5</span>
+      <h2 id="fw-step-2-heading">What kind of gathering would you like?</h2>
+      <p class="muted">Help your family picture the atmosphere and roughly how many people to expect.</p>
+
+      <div class="choice-grid" role="radiogroup" aria-label="Gathering style">
+        {% for val, title, desc in gathering_style_options %}
+          <label class="choice-card" for="fw-gather-{{ val }}">
+            <input type="radio" id="fw-gather-{{ val }}" name="gathering_style" value="{{ val }}" {% if wizard_data.gathering_style == val %}checked{% endif %}>
+            <span class="choice-card-title"><span>{{ title }}</span><span class="choice-card-check" aria-hidden="true">&#10003;</span></span>
+            <p class="choice-card-desc">{{ desc }}</p>
+          </label>
+        {% endfor %}
+      </div>
+
+      <div class="grid-3">
+        <div class="form-field">
+          <label for="fw-guest-size">Roughly how many people?</label>
+          <select id="fw-guest-size" name="guest_size" data-fw-field="guest_size">
+            <option value="">Choose an approximate size...</option>
+            {% for val, label in guest_size_options %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="fw-tone">Overall tone</label>
+          <select id="fw-tone" name="tone" data-fw-field="tone">
+            <option value="">Choose a tone...</option>
+            {% for val, label in tone_options %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-field">
+          <label for="fw-livestream">Private livestream option</label>
+          <select id="fw-livestream" name="livestream" data-fw-field="livestream">
+            <option value="">Choose livestream preference...</option>
+            {% for val, label in livestream_options %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="wizard-nav">
+        <button type="button" class="btn btn-secondary" data-wizard-prev>&larr; Back</button>
+        <button type="button" class="btn btn-primary" data-wizard-next>Next: Venue &amp; Meal &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 3: Venue & Reception -->
+    <section class="card wizard-panel" hidden aria-labelledby="fw-step-3-heading">
+      <span class="eyebrow">Step 3 of 5</span>
+      <h2 id="fw-step-3-heading">Where should the gathering take place?</h2>
+      <p class="muted">Choose a setting and optionally name a favorite place, park, church, or restaurant.</p>
+
+      <div class="choice-grid" role="radiogroup" aria-label="Venue type">
+        {% for val, title, desc in venue_options %}
+          <label class="choice-card" for="fw-venue-{{ val }}">
+            <input type="radio" id="fw-venue-{{ val }}" name="venue_type" value="{{ val }}" {% if wizard_data.venue_type == val %}checked{% endif %}>
+            <span class="choice-card-title"><span>{{ title }}</span><span class="choice-card-check" aria-hidden="true">&#10003;</span></span>
+            <p class="choice-card-desc">{{ desc }}</p>
+          </label>
+        {% endfor %}
+      </div>
+
+      <div class="grid-3">
+        <div class="form-field">
+          <label for="fw-venue-name">Preferred venue or place name (optional)</label>
+          <input type="text" id="fw-venue-name" name="venue_name" data-fw-field="venue_name" placeholder="e.g., St. Jude Chapel or Botanical Park">
+        </div>
+        <div class="form-field">
+          <label for="fw-venue-city">City / town (optional)</label>
+          <input type="text" id="fw-venue-city" name="venue_city" data-fw-field="venue_city" placeholder="e.g., Eugene, OR">
+        </div>
+        <div class="form-field">
+          <label for="fw-reception">Food or reception afterward</label>
+          <select id="fw-reception" name="reception" data-fw-field="reception">
+            <option value="">Choose a preference...</option>
+            {% for val, label in reception_options %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="wizard-nav">
+        <button type="button" class="btn btn-secondary" data-wizard-prev>&larr; Back</button>
+        <button type="button" class="btn btn-primary" data-wizard-next>Next: Music &amp; Personal Touches &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 4: Music, Readings, Speakers & Flowers -->
+    <section class="card wizard-panel" hidden aria-labelledby="fw-step-4-heading">
+      <span class="eyebrow">Step 4 of 5</span>
+      <h2 id="fw-step-4-heading">Personal touches: music, readings &amp; flowers</h2>
+      <p class="muted">Small details like a beloved song or dress-code note make planning much easier for your family.</p>
+
+      <div class="form-field">
+        <label for="fw-song-input">Favorite songs or pieces of music</label>
+        <div style="display:flex;gap:0.5rem;margin-bottom:0.65rem;">
+          <input type="text" id="fw-song-input" placeholder="e.g., Schubert Trio in E-flat, Amazing Grace...">
+          <button type="button" id="btn-add-song" class="btn btn-secondary" style="white-space:nowrap;">+ Add song</button>
+        </div>
+        <div id="songs-list" class="chip-row" aria-live="polite"></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-field">
+          <label for="fw-readings">Favorite readings, poems, or scripture</label>
+          <textarea id="fw-readings" name="readings" data-fw-field="readings" rows="3" placeholder="e.g., Mary Oliver poems, Psalm 23, or a favorite letter..."></textarea>
+        </div>
+        <div class="form-field">
+          <label for="fw-speakers">People you'd like to speak or officiate</label>
+          <textarea id="fw-speakers" name="speakers" data-fw-field="speakers" rows="3" placeholder="Names of family, friends, or clergy you hope might share a few words..."></textarea>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-field">
+          <label for="fw-flowers">Flowers or charitable donations</label>
+          <select id="fw-flowers" name="flowers_preference" data-fw-field="flowers_preference">
+            <option value="">Choose a preference...</option>
+            {% for val, label in flowers_options %}
+              <option value="{{ val }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div id="charity-name-wrap" class="form-field" hidden>
+          <label for="fw-charity-name">Preferred charity or cause name</label>
+          <input type="text" id="fw-charity-name" name="charity_name" data-fw-field="charity_name" placeholder="e.g., Willamette Community Orchard">
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-field">
+          <label for="fw-dress-note">Dress code or special request (optional)</label>
+          <input type="text" id="fw-dress-note" name="dress_or_special_note" data-fw-field="dress_or_special_note" placeholder="e.g., Wear cheerful colors and comfortable shoes">
+        </div>
+        <div class="form-field">
+          <label for="fw-extra-notes">Any other service wishes (optional)</label>
+          <input type="text" id="fw-extra-notes" name="extra_service_notes" data-fw-field="extra_service_notes" placeholder="e.g., Serve strong coffee and apple cake">
+        </div>
+      </div>
+
+      <div class="wizard-nav">
+        <button type="button" class="btn btn-secondary" data-wizard-prev>&larr; Back</button>
+        <button type="button" class="btn btn-primary" data-wizard-next>Next: Review &amp; Save &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 5: Review & Save -->
+    <section class="card card-private wizard-panel" hidden aria-labelledby="fw-step-5-heading">
+      <span class="eyebrow">Step 5 of 5</span>
+      <h2 id="fw-step-5-heading">Review your private funeral &amp; service wishes</h2>
+      <p class="muted">Saving updates your private My Plan workspace and keeps your funeral instructions ready if you choose to grant access to a trusted organizer.</p>
+
+      <div id="funeral-review-body" class="card" style="background:var(--bg-surface);"></div>
+
+      <div class="button-row" style="margin-bottom:1rem;">
+        <button type="button" class="btn btn-secondary btn-sm" data-wizard-jump="0">Edit Disposition</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-wizard-jump="1">Edit Gathering</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-wizard-jump="2">Edit Venue</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-wizard-jump="3">Edit Music &amp; Touches</button>
+      </div>
+
+      <div class="wizard-nav">
+        <button type="button" class="btn btn-secondary" data-wizard-prev>&larr; Back</button>
+        <button type="submit" id="btn-save-funeral-wizard" class="btn btn-primary">Save Funeral Wishes to My Plan</button>
+      </div>
+    </section>
+  </form>
+</div>
+
+<script src="{% static 'js/wizards.js' %}" defer></script>
+{% endblock %}

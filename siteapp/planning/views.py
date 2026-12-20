@@ -1,4 +1,4 @@
-"""Views for My Plan workspace, memories, authenticated media serving, worksheet wizard, and portability exports."""
+"""Views for My Plan workspace, interactive Funeral & Estate wizards, memories, media serving, and exports."""
 from __future__ import annotations
 
 import io
@@ -18,6 +18,27 @@ from siteapp.stewardship.models import StewardAssignment
 
 from .forms import LifePlanForm, PlanMemoryForm, WishesWorksheetForm
 from .models import LifePlan, PlanMemory, WishesWorksheet
+from .wizards import (
+    ASHES_OPTIONS,
+    ASSET_CATEGORIES,
+    CASKET_VIEWING_OPTIONS,
+    COUNSEL_QUESTION_SUGGESTIONS,
+    DISPOSITION_OPTIONS,
+    FLOWERS_OPTIONS,
+    GATHERING_STYLE_OPTIONS,
+    GUEST_SIZE_OPTIONS,
+    LIVESTREAM_OPTIONS,
+    RECEPTION_OPTIONS,
+    RECIPIENT_TYPES,
+    TONE_OPTIONS,
+    VENUE_OPTIONS,
+    compute_estate_summary,
+    default_estate_plan_data,
+    default_funeral_wizard_data,
+    sanitize_estate_plan_payload,
+    sanitize_funeral_wizard_payload,
+    summarize_funeral_wizard,
+)
 
 
 def get_or_create_plan(user) -> LifePlan:
@@ -30,7 +51,7 @@ def get_or_create_plan(user) -> LifePlan:
 
 @login_required
 def dashboard_view(request):
-    """Main 'My Plan' private workspace screen."""
+    """Main 'My Plan' private workspace screen with interactive wizard summaries."""
     plan = get_or_create_plan(request.user)
     memories = plan.memories.all()
     stewards = StewardAssignment.objects.filter(owner=request.user).exclude(
@@ -50,6 +71,10 @@ def dashboard_view(request):
     ).select_related("owner")
 
     worksheet = WishesWorksheet.objects.filter(owner=request.user).first()
+    funeral_data = default_funeral_wizard_data(plan)
+    funeral_summary = summarize_funeral_wizard(plan.funeral_wizard_data or {})
+    estate_data = default_estate_plan_data(worksheet)
+    estate_summary = compute_estate_summary(estate_data)
 
     return render(
         request,
@@ -62,6 +87,101 @@ def dashboard_view(request):
             "incoming_grants": incoming_grants,
             "steward_for": steward_for,
             "worksheet": worksheet,
+            "funeral_data": funeral_data,
+            "funeral_summary": funeral_summary,
+            "estate_summary": estate_summary,
+        },
+    )
+
+
+@login_required
+def funeral_wizard_view(request):
+    """Interactive 5-step Funeral & Service Wishes Wizard."""
+    plan = get_or_create_plan(request.user)
+    initial_data = default_funeral_wizard_data(plan)
+
+    if request.method == "POST":
+        raw_json = request.POST.get("wizard_payload", "").strip()
+        if raw_json:
+            try:
+                parsed = json.loads(raw_json)
+            except json.JSONDecodeError:
+                parsed = {}
+        else:
+            # Progressive-enhancement fallback if JS is disabled
+            parsed = {
+                "disposition": request.POST.get("disposition", plan.disposition_preference),
+                "casket_viewing": request.POST.get("casket_viewing", ""),
+                "cemetery_status": request.POST.get("cemetery_status", ""),
+                "ashes_preference": request.POST.get("ashes_preference", ""),
+                "resting_location_notes": request.POST.get("resting_location_notes", ""),
+                "gathering_style": request.POST.get("gathering_style", ""),
+                "guest_size": request.POST.get("guest_size", ""),
+                "tone": request.POST.get("tone", ""),
+                "livestream": request.POST.get("livestream", ""),
+                "venue_type": request.POST.get("venue_type", ""),
+                "venue_name": request.POST.get("venue_name", ""),
+                "venue_city": request.POST.get("venue_city", ""),
+                "reception": request.POST.get("reception", ""),
+                "songs": [s for s in request.POST.getlist("songs") if s.strip()],
+                "readings": request.POST.get("readings", ""),
+                "speakers": request.POST.get("speakers", ""),
+                "flowers_preference": request.POST.get("flowers_preference", ""),
+                "charity_name": request.POST.get("charity_name", ""),
+                "dress_or_special_note": request.POST.get("dress_or_special_note", ""),
+                "extra_service_notes": request.POST.get("extra_service_notes", ""),
+            }
+
+        cleaned = sanitize_funeral_wizard_payload(parsed)
+        summary = summarize_funeral_wizard(cleaned)
+
+        plan.funeral_wizard_data = cleaned
+        plan.disposition_preference = cleaned["disposition"]
+        if summary["disposition_text"]:
+            plan.disposition_notes = summary["disposition_text"]
+        if summary["service_text"]:
+            plan.service_wishes = summary["service_text"]
+        plan.save(
+            update_fields=[
+                "funeral_wizard_data",
+                "disposition_preference",
+                "disposition_notes",
+                "service_wishes",
+                "updated_at",
+            ]
+        )
+
+        record_audit(
+            action="plan.funeral_wizard_saved",
+            summary="Structured funeral and service wishes updated via guided wizard.",
+            actor=request.user,
+            subject_person_id=request.user.person_id,
+            target_type="LifePlan",
+            target_id=plan.id,
+        )
+        messages.success(
+            request,
+            "Your funeral and service wishes have been saved privately to My Plan.",
+        )
+        return redirect("planning:dashboard")
+
+    return render(
+        request,
+        "planning/funeral_wizard.html",
+        {
+            "plan": plan,
+            "wizard_data": initial_data,
+            "wizard_data_json": json.dumps(initial_data),
+            "disposition_options": DISPOSITION_OPTIONS,
+            "casket_viewing_options": CASKET_VIEWING_OPTIONS,
+            "ashes_options": ASHES_OPTIONS,
+            "gathering_style_options": GATHERING_STYLE_OPTIONS,
+            "guest_size_options": GUEST_SIZE_OPTIONS,
+            "tone_options": TONE_OPTIONS,
+            "venue_options": VENUE_OPTIONS,
+            "reception_options": RECEPTION_OPTIONS,
+            "flowers_options": FLOWERS_OPTIONS,
+            "livestream_options": LIVESTREAM_OPTIONS,
         },
     )
 
@@ -233,6 +353,7 @@ def shared_plan_view(request, owner_person_id):
             "scopes": scopes,
             "grants": grants,
             "contacts": contacts,
+            "funeral_summary": summarize_funeral_wizard(plan.funeral_wizard_data or {}),
         },
     )
     resp.vc_restricted = True
@@ -241,43 +362,84 @@ def shared_plan_view(request, owner_person_id):
 
 @login_required
 def wishes_wizard_view(request):
-    """'Draft my wishes' private preparation wizard (NOT a legal will)."""
+    """Interactive 5-step Estate & Asset Distribution Planner ('Draft my wishes' — NOT a legal will)."""
     worksheet, _ = WishesWorksheet.objects.get_or_create(
         owner=request.user,
         defaults={"jurisdiction": request.user.jurisdiction},
     )
     form = WishesWorksheetForm(request.POST or None, instance=worksheet)
+
     if request.method == "POST" and form.is_valid():
-        ws = form.save()
+        ws = form.save(commit=False)
+
+        raw_estate = request.POST.get("estate_payload", "").strip()
+        if raw_estate:
+            try:
+                parsed = json.loads(raw_estate)
+            except json.JSONDecodeError:
+                parsed = {}
+            cleaned_estate = sanitize_estate_plan_payload(parsed)
+            summary = compute_estate_summary(cleaned_estate)
+            ws.estate_plan_data = cleaned_estate
+            # Keep text summary fields synchronized for counsel export & portability
+            if summary["asset_categories_text"]:
+                ws.asset_categories = summary["asset_categories_text"]
+            if summary["intended_gifts_text"]:
+                ws.intended_gifts = summary["intended_gifts_text"]
+            if cleaned_estate["checked_questions"]:
+                existing_q = (ws.questions_for_counsel or "").strip()
+                checked_block = "\n".join(f"- {q}" for q in cleaned_estate["checked_questions"])
+                if not existing_q:
+                    ws.questions_for_counsel = checked_block
+        ws.save()
         record_audit(
             action="planning.worksheet_saved",
-            summary="Draft my wishes planning worksheet saved.",
+            summary="Interactive estate & asset distribution worksheet saved.",
             actor=request.user,
             subject_person_id=request.user.person_id,
             target_type="WishesWorksheet",
             target_id=ws.id,
         )
-        messages.success(request, "Your private planning worksheet has been saved.")
+        messages.success(
+            request,
+            "Your private estate & asset planning worksheet has been saved. Download a dated copy anytime to bring to estate counsel.",
+        )
         return redirect("planning:wishes_wizard")
+
+    estate_data = default_estate_plan_data(worksheet)
+    estate_summary = compute_estate_summary(estate_data)
     return render(
         request,
         "planning/wishes_wizard.html",
-        {"form": form, "worksheet": worksheet},
+        {
+            "form": form,
+            "worksheet": worksheet,
+            "estate_data": estate_data,
+            "estate_data_json": json.dumps(estate_data),
+            "estate_summary": estate_summary,
+            "asset_categories": ASSET_CATEGORIES,
+            "recipient_types": RECIPIENT_TYPES,
+            "counsel_questions": COUNSEL_QUESTION_SUGGESTIONS,
+        },
     )
 
 
 @login_required
 def download_worksheet_view(request):
-    """Download a readable, dated HTML worksheet to bring to an estate attorney."""
+    """Download a readable, dated HTML worksheet (with asset tally & distribution) to bring to an estate attorney."""
     worksheet, _ = WishesWorksheet.objects.get_or_create(
         owner=request.user,
         defaults={"jurisdiction": request.user.jurisdiction},
     )
+    estate_data = default_estate_plan_data(worksheet)
+    estate_summary = compute_estate_summary(estate_data)
     html = render_to_string(
         "planning/worksheet_export.html",
         {
             "worksheet": worksheet,
             "owner": request.user,
+            "estate_data": estate_data,
+            "estate_summary": estate_summary,
             "generated_at": timezone.now(),
         },
     )
@@ -293,6 +455,9 @@ def export_plan_archive_view(request):
     plan = get_or_create_plan(request.user)
     memories = list(plan.memories.all())
     worksheet = WishesWorksheet.objects.filter(owner=request.user).first()
+    funeral_summary = summarize_funeral_wizard(plan.funeral_wizard_data or {})
+    estate_data = default_estate_plan_data(worksheet)
+    estate_summary = compute_estate_summary(estate_data)
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -303,6 +468,9 @@ def export_plan_archive_view(request):
                 "plan": plan,
                 "memories": memories,
                 "worksheet": worksheet,
+                "funeral_summary": funeral_summary,
+                "estate_data": estate_data,
+                "estate_summary": estate_summary,
                 "generated_at": timezone.now(),
             },
         )
@@ -320,11 +488,22 @@ def export_plan_archive_view(request):
                 "disposition_preference": plan.disposition_preference,
                 "disposition_notes": plan.disposition_notes,
                 "service_wishes": plan.service_wishes,
+                "funeral_wizard_data": plan.funeral_wizard_data,
                 "emergency_contacts": plan.emergency_contacts,
                 "important_document_locations": plan.important_document_locations,
                 "memorial_audience_ceiling": plan.memorial_audience_ceiling,
                 "allow_site_search": plan.allow_site_search,
                 "updated_at": plan.updated_at.isoformat(),
+            },
+            "estate_worksheet": {
+                "jurisdiction": worksheet.jurisdiction if worksheet else request.user.jurisdiction,
+                "estate_plan_data": estate_data,
+                "summary": {
+                    "total_assets": estate_summary["total_assets"],
+                    "total_debt": estate_summary["total_debt"],
+                    "net_estate": estate_summary["net_estate"],
+                    "total_allocated_pct": estate_summary["total_allocated_pct"],
+                },
             },
             "memories": [
                 {

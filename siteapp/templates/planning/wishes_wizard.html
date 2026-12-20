@@ -1,38 +1,252 @@
 {% extends "base.html" %}
-{% block title %}“Draft My Wishes” Worksheet{% endblock %}
-{% block container_class %}container-narrow{% endblock %}
+{% load static %}
+{% block title %}Estate &amp; Asset Distribution Planner{% endblock %}
 
 {% block content %}
 <div class="space-banner space-banner--private">
-  <div><strong>Private Preparation Worksheet</strong> — Last saved {{ worksheet.updated_at|date:"F j, Y" }}</div>
+  <div><strong>Private Estate &amp; Asset Planner</strong> — Last saved {{ worksheet.updated_at|date:"F j, Y" }} · Visible only to you.</div>
   <div class="button-row">
     <a href="{% url 'planning:download_worksheet' %}" id="btn-download-worksheet" class="btn btn-secondary btn-sm">Download Printable Worksheet</a>
     <a href="{% url 'integrations:directory' %}?category=estate_lawyer" class="btn btn-secondary btn-sm">Find Local Estate Counsel</a>
+    <a href="{% url 'planning:dashboard' %}" class="btn btn-secondary btn-sm">Back to My Plan</a>
   </div>
 </div>
 
-<h1>“Draft my wishes” preparation worksheet</h1>
+<h1>Estate &amp; asset distribution planner</h1>
 
 <div class="alert alert-warning" role="note">
-  <strong>Important legal notice:</strong> This worksheet is a private preparation guide to bring to an appointment with a qualified estate-planning attorney. <strong>It is NOT a legal will</strong> and does not execute or replace a valid will under {{ worksheet.jurisdiction }} law. Do NOT enter account passwords, Social Security numbers, or full financial account numbers.
+  <strong>Important legal &amp; privacy notice:</strong> This interactive planner helps you tally high-level asset categories and design how you would like to share them among family, friends, and causes before meeting with an estate-planning attorney. <strong>It is NOT a legal will.</strong> Never enter account numbers, Social Security numbers, or passwords.
 </div>
 
-<div class="card">
-  <p class="muted">You may skip any section, save your progress at any time, return later, and download a dated private copy.</p>
-  <form method="post" novalidate>
+<div id="estate-wizard-root">
+  {{ estate_data|json_script:"estate-initial-data" }}
+  {{ asset_categories|json_script:"estate-categories-data" }}
+
+  <nav class="wizard-stepper" aria-label="Estate planner steps">
+    <button type="button" class="wizard-step-btn" aria-current="step"><span class="wizard-step-num">1</span> People &amp; Causes</button>
+    <button type="button" class="wizard-step-btn"><span class="wizard-step-num">2</span> Asset Tally</button>
+    <button type="button" class="wizard-step-btn"><span class="wizard-step-num">3</span> Distribute Assets</button>
+    <button type="button" class="wizard-step-btn"><span class="wizard-step-num">4</span> Counsel Questions</button>
+    <button type="button" class="wizard-step-btn"><span class="wizard-step-num">5</span> Review &amp; Save</button>
+  </nav>
+
+  <form id="estate-wizard-form" method="post" novalidate>
     {% csrf_token %}
-    {% for field in form %}
-      <div class="form-field">
-        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}
-        {% if field.help_text %}<span class="helptext">{{ field.help_text }}</span>{% endif %}
-        {{ field.errors }}
+    <input type="hidden" id="id-estate-payload" name="estate_payload" value="">
+
+    <!-- STEP 1: Jurisdiction, Key Roles, & Family / Friends / Causes List -->
+    <section class="card wizard-panel" aria-labelledby="ew-step-1-heading">
+      <span class="eyebrow">Step 1 of 5</span>
+      <h2 id="ew-step-1-heading">Your jurisdiction, key people &amp; causes</h2>
+      <p class="muted">Start by listing the family members, close friends, or charitable causes you may want to include, along with dependants and executor preferences.</p>
+
+      <div class="grid-2">
+        <div class="form-field">
+          <label for="{{ form.jurisdiction.id_for_label }}">Primary state or jurisdiction</label>
+          {{ form.jurisdiction }}
+          {{ form.jurisdiction.errors }}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.executor_preferences.id_for_label }}">Proposed executor / personal representative (and alternate)</label>
+          {{ form.executor_preferences }}
+        </div>
       </div>
-    {% endfor %}
-    <div class="button-row">
-      <button type="submit" id="btn-save-worksheet" class="btn btn-primary">Save worksheet</button>
-      <a href="{% url 'planning:download_worksheet' %}" class="btn btn-secondary">Download dated copy</a>
-    </div>
+
+      <div class="grid-2">
+        <div class="form-field">
+          <label for="{{ form.dependants_summary.id_for_label }}">Dependants &amp; pets who rely on your care</label>
+          {{ form.dependants_summary }}
+        </div>
+        <div class="form-field">
+          <label for="{{ form.proposed_guardians.id_for_label }}">Proposed guardians (if applicable)</label>
+          {{ form.proposed_guardians }}
+        </div>
+      </div>
+
+      <hr style="border:0;border-top:1px solid var(--border-stone);margin:1.5rem 0;">
+
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.75rem;">
+        <div>
+          <h3 style="margin-bottom:0.15rem;">Family, friends &amp; causes you want to remember</h3>
+          <p class="muted" style="margin:0;">You will assign keepsakes and percentage shares to these recipients on Step 3.</p>
+        </div>
+        <div class="button-row">
+          <button type="button" class="btn btn-secondary btn-sm" data-add-recipient-type="family">+ Add Family</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-recipient-type="friend">+ Add Friend</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-recipient-type="cause">+ Add Charity / Cause</button>
+        </div>
+      </div>
+
+      <div id="recipients-step1-list" aria-live="polite"></div>
+
+      <div class="wizard-nav">
+        <a href="{% url 'planning:dashboard' %}" class="btn btn-secondary">Back to My Plan</a>
+        <button type="button" class="btn btn-primary" data-wizard-next>Next: Tally Your Assets &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 2: Interactive Asset Tally -->
+    <section class="card wizard-panel" hidden aria-labelledby="ew-step-2-heading">
+      <span class="eyebrow">Step 2 of 5</span>
+      <h2 id="ew-step-2-heading">Tally your estimated assets</h2>
+      <p class="muted">Use rough, rounded estimates so you and your attorney can see the big picture. <strong>Never enter account numbers, routing numbers, or passwords.</strong></p>
+
+      <div class="tally-grid" aria-live="polite">
+        <div class="tally-stat">
+          <div class="tally-label">Est. Total Assets</div>
+          <div class="tally-value" id="tally-total-assets">$0</div>
+        </div>
+        <div class="tally-stat">
+          <div class="tally-label">Est. Mortgages / Loans</div>
+          <div class="tally-value" id="tally-total-debt">$0</div>
+        </div>
+        <div class="tally-stat tally-stat--highlight">
+          <div class="tally-label">Est. Net Estate Value</div>
+          <div class="tally-value" id="tally-net-estate">$0</div>
+        </div>
+      </div>
+
+      <p style="font-weight:600;margin-bottom:0.45rem;">Quick-add common asset categories:</p>
+      <div class="chip-row">
+        <button type="button" class="quick-chip" data-quick-asset-cat="real_estate" data-quick-asset-label="Primary Home">+ Primary Home</button>
+        <button type="button" class="quick-chip" data-quick-asset-cat="bank_cash" data-quick-asset-label="Checking &amp; Savings">+ Checking / Savings</button>
+        <button type="button" class="quick-chip" data-quick-asset-cat="retirement" data-quick-asset-label="Retirement (IRA / 401k)">+ Retirement IRA / 401(k)</button>
+        <button type="button" class="quick-chip" data-quick-asset-cat="investments" data-quick-asset-label="Brokerage / Investments">+ Brokerage / Investments</button>
+        <button type="button" class="quick-chip" data-quick-asset-cat="insurance" data-quick-asset-label="Life Insurance Policy">+ Life Insurance</button>
+        <button type="button" class="quick-chip" data-quick-asset-cat="vehicles" data-quick-asset-label="Vehicle or Boat">+ Vehicle / Boat</button>
+        <button type="button" class="quick-chip" data-quick-asset-cat="keepsakes" data-quick-asset-label="Heirlooms, Tools or Jewelry">+ Heirlooms / Keepsakes</button>
+      </div>
+
+      <div id="assets-list" aria-live="polite"></div>
+
+      <button type="button" id="btn-add-asset" class="btn btn-secondary btn-sm">+ Add custom asset row</button>
+
+      <div class="form-field" style="margin-top:1.25rem;">
+        <label for="{{ form.asset_categories.id_for_label }}">Additional high-level asset notes (optional)</label>
+        {{ form.asset_categories }}
+      </div>
+
+      <div class="wizard-nav">
+        <button type="button" class="btn btn-secondary" data-wizard-prev>&larr; Back</button>
+        <button type="button" class="btn btn-primary" data-wizard-next>Next: Design Asset Distribution &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 3: Interactive Distribution Designer (Specific Gifts + Percentage Sliders) -->
+    <section class="card wizard-panel" hidden aria-labelledby="ew-step-3-heading">
+      <span class="eyebrow">Step 3 of 5</span>
+      <h2 id="ew-step-3-heading">Distribute assets among family, friends &amp; causes</h2>
+      <p class="muted">First assign any specific keepsakes or fixed dollar gifts. Then use the interactive sliders to split the remaining estate—seeing estimated dollar amounts update live.</p>
+
+      <div class="tally-grid" aria-live="polite">
+        <div class="tally-stat">
+          <div class="tally-label">Est. Net Estate</div>
+          <div class="tally-value" id="dist-net-estate">$0</div>
+        </div>
+        <div class="tally-stat">
+          <div class="tally-label">Specific Cash Gifts</div>
+          <div class="tally-value" id="dist-specific-cash">$0</div>
+        </div>
+        <div class="tally-stat tally-stat--highlight">
+          <div class="tally-label">Remaining Pool to Split</div>
+          <div class="tally-value" id="dist-residuary-pool">$0</div>
+        </div>
+      </div>
+
+      <!-- Layer 1: Specific Keepsakes & Fixed Cash Gifts -->
+      <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:0.65rem;margin-bottom:0.65rem;">
+        <h3 style="margin:0;">1. Specific keepsakes &amp; fixed gifts (optional)</h3>
+        <button type="button" id="btn-add-gift" class="btn btn-secondary btn-sm">+ Add specific keepsake or cash gift</button>
+      </div>
+      <datalist id="recipient-names-datalist"></datalist>
+      <div id="specific-gifts-list" aria-live="polite"></div>
+
+      <hr style="border:0;border-top:1px solid var(--border-stone);margin:1.5rem 0;">
+
+      <!-- Layer 2: Percentage Split across Family, Friends, and Causes -->
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:0.75rem;margin-bottom:0.65rem;">
+        <div>
+          <h3 style="margin:0;">2. Remainder split across family, friends &amp; causes</h3>
+          <p class="muted" style="margin:0;">Slide or type percentages until your allocation reaches 100%.</p>
+        </div>
+        <div class="button-row">
+          <button type="button" id="btn-split-equally" class="btn btn-secondary btn-sm">Split Equally</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-recipient-type="family">+ Family</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-recipient-type="friend">+ Friend</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-add-recipient-type="cause">+ Cause</button>
+        </div>
+      </div>
+
+      <div id="allocation-status" class="alert alert-info" role="status" aria-live="polite"></div>
+      <div id="allocation-bar" class="allocation-bar" aria-hidden="true"></div>
+      <div id="allocation-legend" class="alloc-legend" style="margin-bottom:1.15rem;"></div>
+
+      <div id="distribution-sliders-list" aria-live="polite"></div>
+
+      <div class="form-field" style="margin-top:1.25rem;">
+        <label for="{{ form.intended_gifts.id_for_label }}">Additional gift or distribution notes (optional)</label>
+        {{ form.intended_gifts }}
+      </div>
+
+      <div class="wizard-nav">
+        <button type="button" class="btn btn-secondary" data-wizard-prev>&larr; Back</button>
+        <button type="button" class="btn btn-primary" data-wizard-next>Next: Questions for Counsel &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 4: Questions for Estate Counsel -->
+    <section class="card wizard-panel" hidden aria-labelledby="ew-step-4-heading">
+      <span class="eyebrow">Step 4 of 5</span>
+      <h2 id="ew-step-4-heading">Questions to bring to your estate attorney</h2>
+      <p class="muted">Check any topics you want printed on your appointment worksheet, and add your own questions below.</p>
+
+      <ul class="checkbox-list" style="margin-bottom:1.25rem;">
+        {% for q in counsel_questions %}
+          <li style="padding:0.6rem 0.8rem;border:1px solid var(--border-stone);border-radius:var(--radius-sm);margin-bottom:0.5rem;background:var(--bg-canvas);">
+            <label class="checkbox-inline">
+              <input type="checkbox" class="counsel-q-checkbox" value="{{ q }}">
+              <span>{{ q }}</span>
+            </label>
+          </li>
+        {% endfor %}
+      </ul>
+
+      <div class="form-field">
+        <label for="{{ form.questions_for_counsel.id_for_label }}">Your own notes &amp; questions for counsel</label>
+        {{ form.questions_for_counsel }}
+      </div>
+
+      <div class="wizard-nav">
+        <button type="button" class="btn btn-secondary" data-wizard-prev>&larr; Back</button>
+        <button type="button" class="btn btn-primary" data-wizard-next>Next: Review &amp; Save &rarr;</button>
+      </div>
+    </section>
+
+    <!-- STEP 5: Review, Save & Download -->
+    <section class="card card-private wizard-panel" hidden aria-labelledby="ew-step-5-heading">
+      <span class="eyebrow">Step 5 of 5</span>
+      <h2 id="ew-step-5-heading">Review your private estate preparation worksheet</h2>
+      <p class="muted">Remember: this private worksheet helps you prepare for an estate-planning attorney and is not a legally executed will.</p>
+
+      <div id="estate-review-body" class="card" style="background:var(--bg-surface);"></div>
+
+      <div class="button-row" style="margin-bottom:1rem;">
+        <button type="button" class="btn btn-secondary btn-sm" data-wizard-jump="0">Edit People</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-wizard-jump="1">Edit Asset Tally</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-wizard-jump="2">Edit Distribution</button>
+        <button type="button" class="btn btn-secondary btn-sm" data-wizard-jump="3">Edit Questions</button>
+      </div>
+
+      <div class="wizard-nav">
+        <button type="button" class="btn btn-secondary" data-wizard-prev>&larr; Back</button>
+        <div class="button-row">
+          <a href="{% url 'planning:download_worksheet' %}" class="btn btn-secondary">Download Dated Worksheet</a>
+          <button type="submit" id="btn-save-worksheet" class="btn btn-primary">Save Estate Planner to My Plan</button>
+        </div>
+      </div>
+    </section>
   </form>
 </div>
+
+<script src="{% static 'js/wizards.js' %}" defer></script>
 {% endblock %}

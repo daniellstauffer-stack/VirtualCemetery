@@ -102,8 +102,56 @@ class Command(BaseCommand):
                 "memorial_audience_ceiling": LifePlan.MemorialAudienceCeiling.INVITED_ONLY,
                 "allow_site_search": False,
                 "guestbook_requires_approval": True,
+                "funeral_wizard_data": {
+                    "disposition": "green_burial",
+                    "casket_viewing": "simple_pine_shroud",
+                    "cemetery_status": "Preferred woodland meadow near the Willamette Valley",
+                    "ashes_preference": "",
+                    "resting_location_notes": "Simple pine box in a quiet woodland meadow near the Willamette Valley. No embalming.",
+                    "gathering_style": "graveside_woodland",
+                    "guest_size": "intimate",
+                    "tone": "secular_nature",
+                    "livestream": "yes_private",
+                    "venue_type": "outdoor_garden",
+                    "venue_name": "Willamette Meadow Sanctuary",
+                    "venue_city": "Eugene, OR",
+                    "reception": "coffee_pastries",
+                    "songs": ["Schubert — Piano Trio No. 2 in E-flat", "John Prine — Lake Marie"],
+                    "readings": "Mary Oliver — 'When Death Comes'",
+                    "speakers": "Clara Pendelton and longtime neighbor Nora Lindholm",
+                    "flowers_preference": "charity_in_lieu",
+                    "charity_name": "Willamette Community Orchard & Garden",
+                    "dress_or_special_note": "Wear warm layers and comfortable walking shoes.",
+                    "extra_service_notes": "Serve strong coffee and Evelyn's apple cake afterward.",
+                    "completed": True,
+                },
             },
         )
+        if not plan.funeral_wizard_data:
+            plan.funeral_wizard_data = {
+                "disposition": "green_burial",
+                "casket_viewing": "simple_pine_shroud",
+                "cemetery_status": "Preferred woodland meadow near the Willamette Valley",
+                "ashes_preference": "",
+                "resting_location_notes": "Simple pine box in a quiet woodland meadow near the Willamette Valley. No embalming.",
+                "gathering_style": "graveside_woodland",
+                "guest_size": "intimate",
+                "tone": "secular_nature",
+                "livestream": "yes_private",
+                "venue_type": "outdoor_garden",
+                "venue_name": "Willamette Meadow Sanctuary",
+                "venue_city": "Eugene, OR",
+                "reception": "coffee_pastries",
+                "songs": ["Schubert — Piano Trio No. 2 in E-flat", "John Prine — Lake Marie"],
+                "readings": "Mary Oliver — 'When Death Comes'",
+                "speakers": "Clara Pendelton and longtime neighbor Nora Lindholm",
+                "flowers_preference": "charity_in_lieu",
+                "charity_name": "Willamette Community Orchard & Garden",
+                "dress_or_special_note": "Wear warm layers and comfortable walking shoes.",
+                "extra_service_notes": "Serve strong coffee and Evelyn's apple cake afterward.",
+                "completed": True,
+            }
+            plan.save(update_fields=["funeral_wizard_data"])
 
         # Sample memories in Arthur's private plan (demonstrating distinct audience controls)
         if not plan.memories.exists():
@@ -156,8 +204,30 @@ class Command(BaseCommand):
                 source_label="Added directly",
             )
 
-        # Arthur's Draft My Wishes worksheet
-        WishesWorksheet.objects.get_or_create(
+        # Arthur's Draft My Wishes & Interactive Estate Distribution Worksheet
+        arthur_estate_data = {
+            "assets": [
+                {"id": "a1", "category": "real_estate", "label": "Family home in Eugene (paid off)", "estimated_value": 420000, "estimated_debt": 0, "ownership_note": "Sole owner — discuss TOD deed"},
+                {"id": "a2", "category": "retirement", "label": "Retirement IRA savings", "estimated_value": 165000, "estimated_debt": 0, "ownership_note": "Has beneficiary form on file"},
+                {"id": "a3", "category": "bank_cash", "label": "Credit union checking & emergency savings", "estimated_value": 32000, "estimated_debt": 0, "ownership_note": "Payable on death"},
+                {"id": "a4", "category": "keepsakes", "label": "Woodworking tools, cherry furniture & cedar skiff", "estimated_value": 18000, "estimated_debt": 0, "ownership_note": "In backyard workshop"},
+            ],
+            "recipients": [
+                {"id": "r1", "name": "Clara Pendelton", "type": "family", "relationship": "Daughter", "share_percent": 55.0},
+                {"id": "r2", "name": "Elena Pendelton", "type": "family", "relationship": "Granddaughter", "share_percent": 25.0},
+                {"id": "r3", "name": "Nora Lindholm", "type": "friend", "relationship": "Longtime neighbor & friend", "share_percent": 5.0},
+                {"id": "r4", "name": "Willamette Community Orchard & Garden", "type": "cause", "relationship": "Local neighborhood orchard", "share_percent": 15.0},
+            ],
+            "specific_gifts": [
+                {"id": "g1", "item": "Handcrafted cherry bookshelf & brass marine compass", "recipient_name": "Elena Pendelton", "recipient_type": "family", "cash_value": 0, "note": "Keep in the family"},
+                {"id": "g2", "item": "Seed funding for community greenhouse bench", "recipient_name": "Willamette Community Orchard & Garden", "recipient_type": "cause", "cash_value": 10000, "note": "In Evelyn's memory"},
+            ],
+            "checked_questions": [
+                "Review beneficiary forms on retirement accounts and life insurance so they match my overall plan.",
+                "Discuss whether a revocable living trust or transfer-on-death deed makes sense for my home.",
+            ],
+        }
+        ws, _ = WishesWorksheet.objects.get_or_create(
             owner=arthur,
             defaults={
                 "jurisdiction": "Oregon, United States",
@@ -166,8 +236,12 @@ class Command(BaseCommand):
                 "intended_gifts": "Handcrafted cherry bookshelf to Elena; brass marine compass to Elena; garden tools to local community garden.",
                 "executor_preferences": "Primary: Clara Pendelton. Alternate: Thomas Pendelton (nephew).",
                 "questions_for_counsel": "Confirm transfer-on-death deed rules in Oregon and verify witnesses needed for updated healthcare directive.",
+                "estate_plan_data": arthur_estate_data,
             },
         )
+        if not ws.estate_plan_data:
+            ws.estate_plan_data = arthur_estate_data
+            ws.save(update_fields=["estate_plan_data"])
 
         # Clara designated & accepted as Arthur's Primary Steward + Funeral Organizer
         StewardAssignment.objects.get_or_create(
