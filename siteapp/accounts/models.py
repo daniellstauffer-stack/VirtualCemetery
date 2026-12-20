@@ -55,7 +55,7 @@ class User(AbstractUser):
         blank=True,
         help_text="Optional verified recovery phone or alternate contact channel used for death-report challenges.",
     )
-    jurisdiction = models.CharField(max_length=120, default="Oregon, United States")
+    jurisdiction = models.CharField(max_length=120, default="Washington, DC")
 
     # External identity provider links (optional / configured via env)
     identity_platform_uid = models.CharField(max_length=128, blank=True, null=True, unique=True)

@@ -100,8 +100,13 @@
           {% endif %}
         </div>
         <div class="memory-card-body">
-          <span class="muted">{{ mem.life_dates_display }}</span>
-          <h3 style="margin-top:0.2rem;">{{ mem.full_name }}</h3>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+            <span class="muted">{{ mem.life_dates_display }}</span>
+            {% if mem.is_illustrative_demo %}
+              <span class="tag tag-warn">Illustrative Example</span>
+            {% endif %}
+          </div>
+          <h3 style="margin-top:0.25rem;">{{ mem.full_name }}</h3>
           <p class="muted" style="flex:1;">{{ mem.biography|truncatewords:24 }}</p>
           <a href="{% url 'memorials:detail' slug=mem.slug %}" class="btn btn-secondary btn-sm">Visit memorial</a>
         </div>

@@ -16,9 +16,9 @@ class RegistrationForm(forms.Form):
     email = forms.EmailField(label="Email address")
     jurisdiction = forms.CharField(
         max_length=120,
-        initial="Oregon, United States",
-        label="State or region",
-        help_text="Our invitation-only pilot currently supports adults in Oregon, United States.",
+        initial="Washington, DC",
+        label="District, state, or region",
+        help_text="Our invitation-only pilot currently supports adults in Washington, DC.",
     )
     password = forms.CharField(
         widget=forms.PasswordInput,

@@ -14,6 +14,9 @@
 <p class="lead">
   Invited-only memorials and private plans are never indexed or searchable. Use the search below to find an opt-in public memorial by name or story.
 </p>
+<div class="alert alert-info" role="note" style="margin-bottom:1.25rem;">
+  <strong>About Illustrative Example profiles:</strong> Profiles marked <span class="tag tag-warn">Illustrative Example</span> are fictional sample memorials created so you can explore how photographs, life stories, connected memorials, and guestbook tributes look on this new site.
+</div>
 
 <form method="get" class="card" style="display:flex;gap:0.75rem;flex-wrap:wrap;align-items:flex-end;">
   <div style="flex:1;min-width:240px;">
@@ -40,8 +43,13 @@
           {% endif %}
         </div>
         <div class="memory-card-body">
-          <span class="muted">{{ mem.life_dates_display }}</span>
-          <h2 style="font-size:1.35rem;margin-top:0.2rem;">{{ mem.full_name }}</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.4rem;flex-wrap:wrap;">
+            <span class="muted">{{ mem.life_dates_display }}</span>
+            {% if mem.is_illustrative_demo %}
+              <span class="tag tag-warn">Illustrative Example</span>
+            {% endif %}
+          </div>
+          <h2 style="font-size:1.35rem;margin-top:0.25rem;">{{ mem.full_name }}</h2>
           {% if mem.is_family_created %}
             <span class="tag tag-neutral" style="margin-bottom:0.5rem;">{{ mem.created_by_label }}</span>
           {% endif %}

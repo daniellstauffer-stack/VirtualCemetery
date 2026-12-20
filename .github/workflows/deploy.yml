@@ -18,6 +18,10 @@ on:
         description: "Promote tested image to production (requires environment approval)"
         type: boolean
         default: false
+      seed_staging_demo_data:
+        description: "Seed Washington, DC illustrative demo profiles & directory in Staging (idempotent)"
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -63,8 +67,24 @@ jobs:
           REGION="${{ vars.GCP_REGION || 'us-west1' }}"
           gcloud run jobs update vc-staging-migrate \
             --region="${REGION}" \
-            --image="${{ steps.build.outputs.image_digest }}"
+            --image="${{ steps.build.outputs.image_digest }}" \
+            --command="python" \
+            --args="manage.py,migrate,--noinput"
           gcloud run jobs execute vc-staging-migrate --region="${REGION}" --wait
+
+      - name: Seed Washington, DC illustrative demo profiles (Staging only)
+        if: ${{ inputs.seed_staging_demo_data != false }}
+        run: |
+          REGION="${{ vars.GCP_REGION || 'us-west1' }}"
+          gcloud run jobs update vc-staging-migrate \
+            --region="${REGION}" \
+            --command="python" \
+            --args="manage.py,seed_demo_data"
+          gcloud run jobs execute vc-staging-migrate --region="${REGION}" --wait
+          gcloud run jobs update vc-staging-migrate \
+            --region="${REGION}" \
+            --command="python" \
+            --args="manage.py,migrate,--noinput"
 
       - name: Deploy Staging Web & Private Worker
         run: |

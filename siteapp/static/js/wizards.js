@@ -416,7 +416,7 @@
             </div>
             <div>
               <label for="asset-label-${i}">Friendly description (no account #s)</label>
-              <input id="asset-label-${i}" type="text" value="${escapeHtml(a.label)}" data-asset-idx="${i}" data-asset-key="label" placeholder="e.g., Family home in Eugene">
+              <input id="asset-label-${i}" type="text" value="${escapeHtml(a.label)}" data-asset-idx="${i}" data-asset-key="label" placeholder="e.g., Rowhouse in Capitol Hill">
             </div>
             <div>
               <label for="asset-val-${i}">Est. value ($)</label>

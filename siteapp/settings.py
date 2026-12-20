@@ -40,7 +40,7 @@ CSRF_TRUSTED_ORIGINS = _env_list(
 )
 
 SITE_BASE_URL = os.environ.get("SITE_BASE_URL", "http://localhost:8000").rstrip("/")
-PILOT_JURISDICTION = os.environ.get("PILOT_JURISDICTION", "Oregon, United States")
+PILOT_JURISDICTION = os.environ.get("PILOT_JURISDICTION", "Washington, DC")
 SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@virtualcemetery.org")
 OPERATOR_NAME = os.environ.get("OPERATOR_NAME", "Virtual Cemetery Pilot Operator")
 
@@ -126,7 +126,7 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 LANGUAGE_CODE = "en-us"
-TIME_ZONE = "America/Los_Angeles"
+TIME_ZONE = "America/New_York"
 USE_I18N = True
 USE_TZ = True
 

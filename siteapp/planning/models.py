@@ -209,7 +209,7 @@ class WishesWorksheet(models.Model):
         on_delete=models.CASCADE,
         related_name="wishes_worksheet",
     )
-    jurisdiction = models.CharField(max_length=120, default="Oregon, United States")
+    jurisdiction = models.CharField(max_length=120, default="Washington, DC")
     dependants_summary = models.TextField(
         blank=True,
         help_text="Spouse, minor children, adult dependants, or pets who rely on your care.",

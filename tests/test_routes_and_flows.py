@@ -82,3 +82,64 @@ def test_seed_demo_data_and_all_pages_render_cleanly(client):
     desk_resp = client.get(reverse("stewardship:staff_desk"))
     assert desk_resp.status_code == 200
     assert "Verification" in desk_resp.content.decode()
+
+
+@pytest.mark.django_db
+def test_dc_pilot_zone_and_12_illustrative_profiles(client):
+    """Verify pilot region is Washington, DC and all 12 synthetic profiles render with portraits, interactions, and disclaimers."""
+    from pathlib import Path
+    from django.conf import settings
+    from siteapp.integrations.models import DirectoryProvider
+    from siteapp.memorials.models import GuestbookEntry, Memorial, MemorialRelationship
+
+    call_command("seed_demo_data")
+
+    # 1. Washington, DC pilot zone across homepage, registration, and directory
+    home_html = client.get(reverse("home")).content.decode()
+    assert "Pilot region: Washington, DC" in home_html
+    assert "Illustrative Example" in home_html
+
+    dir_html = client.get(reverse("integrations:directory")).content.decode()
+    assert "Washington, DC" in dir_html
+    assert "District of Columbia Bar" in dir_html
+    assert "DC Health" in dir_html
+    assert DirectoryProvider.objects.filter(state="DC").count() >= 4
+    assert DirectoryProvider.objects.filter(state="OR").count() == 0
+
+    # 2. Exactly 12 illustrative public memorials, each with a verified portrait image & synthetic tributes
+    demos = list(
+        Memorial.objects.filter(
+            status=Memorial.Status.PUBLISHED,
+            audience=Memorial.Audience.PUBLIC,
+            allow_site_search=True,
+            is_illustrative_demo=True,
+        )
+    )
+    assert len(demos) == 12
+
+    img_dir = Path(settings.BASE_DIR) / "siteapp" / "static" / "images"
+    for mem in demos:
+        assert mem.portrait_static_asset, f"Missing portrait for {mem.full_name}"
+        assert (img_dir / mem.portrait_static_asset).is_file(), f"Portrait file missing: {mem.portrait_static_asset}"
+        assert mem.published_memories.count() >= 1
+        assert (
+            mem.guestbook_entries.filter(status=GuestbookEntry.ModerationStatus.APPROVED).count() >= 2
+        ), f"Expected synthetic user tributes on {mem.full_name}"
+
+        detail_resp = client.get(reverse("memorials:detail", kwargs={"slug": mem.slug}))
+        assert detail_resp.status_code == 200
+        detail_html = detail_resp.content.decode()
+        assert "Illustrative Sample Profile:" in detail_html
+        assert "fictional examples created to demonstrate the functionality" in detail_html
+
+        print_resp = client.get(reverse("memorials:print", kwargs={"slug": mem.slug}))
+        assert print_resp.status_code == 200
+        assert "Illustrative Sample Profile:" in print_resp.content.decode()
+
+    # 3. Connected memorials & Discover page displays all 12 profiles with disclaimer note
+    assert MemorialRelationship.objects.filter(status=MemorialRelationship.Status.ACCEPTED).count() >= 6
+    discover_html = client.get(reverse("memorials:discover")).content.decode()
+    assert "About Illustrative Example profiles" in discover_html
+    for mem in demos:
+        assert mem.full_name in discover_html
+

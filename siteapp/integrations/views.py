@@ -23,16 +23,16 @@ from .payments import create_checkout_session, process_stripe_webhook
 # Official licensing directories shown even in unrated or sparse areas
 OFFICIAL_LICENSING_LINKS = [
     {
-        "title": "Oregon State Bar — Lawyer Directory & Discipline Lookup",
+        "title": "District of Columbia Bar — Find a Member & Discipline Lookup",
         "category": "Estate-planning attorneys",
-        "url": "https://www.osbar.org/members/membersearch_start.asp",
-        "description": "Verify active bar license status, practice areas, and disciplinary history in Oregon.",
+        "url": "https://www.dcbar.org/for-the-public/hiring-a-lawyer/find-a-member",
+        "description": "Verify active D.C. Bar membership, practice areas, and disciplinary history in Washington, DC.",
     },
     {
-        "title": "Oregon Mortuary and Cemetery Board — Facility & License Lookup",
+        "title": "DC Health — Board of Funeral Directors & License Verification",
         "category": "Funeral homes & crematories",
-        "url": "https://www.oregon.gov/omcb/pages/index.aspx",
-        "description": "Verify state licensing and inspection standing for Oregon funeral establishments and cemeteries.",
+        "url": "https://dchealth.dc.gov/service/funeral-directors-licensing",
+        "description": "Verify active licensing and regulatory standing for Washington, DC funeral directors and funeral services establishments.",
     },
     {
         "title": "National Academy of Elder Law Attorneys (NAELA) Directory",

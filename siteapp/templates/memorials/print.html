@@ -10,6 +10,11 @@
 </div>
 
 <article class="card">
+  {% if memorial.is_illustrative_demo %}
+    <div class="alert alert-warning" role="note" style="margin-bottom:1.25rem;">
+      <strong>Illustrative Sample Profile:</strong> This memorial profile and the tributes below are fictional examples created to show the functionality of Virtual Cemetery.
+    </div>
+  {% endif %}
   <h1>{{ memorial.full_name }}</h1>
   {% if memorial.life_dates_display %}<p class="muted">{{ memorial.life_dates_display }}</p>{% endif %}
   <p>{{ memorial.biography|linebreaksbr }}</p>

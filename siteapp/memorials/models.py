@@ -75,6 +75,13 @@ class Memorial(models.Model):
     is_family_created = models.BooleanField(default=False)
     created_by_label = models.CharField(max_length=160, blank=True)
 
+    # Clear flag for synthetic example profiles so visitors always see an illustrative disclaimer
+    is_illustrative_demo = models.BooleanField(
+        default=False,
+        db_index=True,
+        help_text="True for synthetic illustrative profiles shown to demonstrate site features.",
+    )
+
     published_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,

@@ -7,6 +7,9 @@
 <div class="space-banner space-banner--memorial no-print">
   <div>
     <span class="tag tag-memorial">The Memorial · {{ memorial.get_audience_display }}</span>
+    {% if memorial.is_illustrative_demo %}
+      <span class="tag tag-warn">Illustrative Example</span>
+    {% endif %}
     {% if memorial.is_family_created %}
       <span class="tag tag-neutral">{{ memorial.created_by_label }}</span>
     {% endif %}
@@ -21,6 +24,12 @@
     {% endif %}
   </div>
 </div>
+
+{% if memorial.is_illustrative_demo %}
+<div class="alert alert-warning" role="note" aria-label="Illustrative profile disclaimer">
+  <strong>Illustrative Sample Profile:</strong> This memorial, its photographs, connected memorials, and guestbook tributes are fictional examples created to demonstrate the functionality of Virtual Cemetery as a new site. No real individual is represented here.
+</div>
+{% endif %}
 
 <section class="memorial-header" aria-labelledby="memorial-name-heading">
   <div class="portrait-frame">

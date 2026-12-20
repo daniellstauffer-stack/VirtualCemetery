@@ -50,7 +50,7 @@ def home_view(request):
         status=Memorial.Status.PUBLISHED,
         audience=Memorial.Audience.PUBLIC,
         allow_site_search=True,
-    )[:3]
+    )[:6]
     return render(request, "home.html", {"featured_memorials": featured_public})
 
 

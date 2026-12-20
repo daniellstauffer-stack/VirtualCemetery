@@ -460,7 +460,7 @@ resource "google_cloud_scheduler_job" "purge_evidence" {
   name        = "${local.prefix}-purge-evidence"
   description = "Purge expired death-verification evidence files on schedule"
   schedule    = "0 4 * * *"
-  time_zone   = "America/Los_Angeles"
+  time_zone   = "America/New_York"
   region      = var.region
 
   http_target {
